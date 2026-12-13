@@ -1,7 +1,9 @@
 # Reproduction de Gzip beats BERT 
 
 Group members : Nouran Snoussi, Grevy Joner Rincon Mejia 
+
 Paper : Gzip beats BERT
+
 Zhiying Jiang, Matthew Yang, Mikhail Tsirlin, Raphael Tang, Yiqin Dai, Jimmy Lin. 2023. "Low-Resource" Text Classification: A Parameter-Free Classification Method with Compressors. In Findings of the Association for Computational Linguistics: ACL 2023, Toronto, Canada, pp. 6810–6828. https://doi.org/10.18653/v1/2023.findings-acl.426
 code: https://github.com/bazingagin/npc_gzip
 critique: Ken Schutte. 2023. Bad numbers in the "gzip beats BERT" paper? Blog post, 17 July 2023. https://kenschutte.com/gzip-knn-paper/
