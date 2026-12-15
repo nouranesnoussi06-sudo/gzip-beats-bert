@@ -1,0 +1,11 @@
+{
+  "dataset": "kirnews",
+  "n_test": 923,
+  "n_clean_test": 130,
+  "knn1_all_test": 0.8580715059588299,
+  "knn1_clean_test_only": 0.8,
+  "knn3_all_test": 0.7941495124593716,
+  "knn3_clean_test_only": 0.8307692307692308,
+  "knn5_all_test": 0.8071505958829902,
+  "knn5_clean_test_only": 0.9076923076923077
+}

@@ -10,7 +10,7 @@ critique: Ken Schutte. 2023. Bad numbers in the "gzip beats BERT" paper? Blog po
 
 ## Introduction
 
-
+This project reproduces and analyses "Low-Resource" Text Classification: A Parameter-Free Classification Method with Compressors (Jiang et al., 2023). The paper claims that a gzip compression distance combined with a k-nearest-neighbour vote, with no training and no GPU, matches or beats BERT on several datasets. We reproduced the gzip results of Table 5 (KinyarwandaNews, KirundiNews, SwahiliNews, DengueFilipino) with the authors' code in a Docker environment and obtained their numbers to within 0.002. Following Schutte (2023), we then show that these numbers come from a top-2 accuracy and that several test sets overlap with their training sets: with a standard 1-NN prediction, gzip falls below or level with BERT on the four datasets. Finally, we designed a replication protocol based on these observations and executed a small part of it: a bag-of-words baseline and a cleaned test set.
 
 ## What the study is about
 
@@ -133,6 +133,9 @@ The baselines (BERT, mBERT, LSTM…) are not reproduced: the repository contains
 
    Expected running time on 8 cores (the original code uses 6 processes): KirundiNews 3 min, DengueFilipino 2.5 min (`filipino_2023`) and 20 s (`filipino_2024`), KinyarwandaNews 57 min, SwahiliNews 2 h 30 (peak memory 1.1 GB). The distance matrices take 1.9 GB in `work/`.
 
+   Independent re-run. We re-ran KirundiNews and KinyarwandaNews ourselves with the Docker setup on another computer and obtained exactly the numbers of results/kirnews/scores.json and results/kinnews/scores.json (KirundiNews: paper metric 0.9057, 1-NN 0.858, 1-NN with stable tie order 0.892; KinyarwandaNews: paper metric 0.891, 1-NN 0.835, 1-NN with stable tie order 0.832). KirundiNews took 3 min 14 s (about 3.5 cores used on average, peak memory 0.39 GB); KinyarwandaNews shows 3 h 01 min of wall-clock time because our computer was switched off for part of the run; its CPU time (18,458 s at 540% CPU) corresponds to about 57 min of computation, as on the first machine (peak memory 1.07 GB). Our timing logs are in results/replication/. SwahiliNews and DengueFilipino were not re-run by us.
+
+
 4. **Automation (bonus)**
    - [.github/workflows/reproduce.yml](.github/workflows/reproduce.yml) builds the image, reproduces KirundiNews and both DengueFilipino variants on every push that touches the environment or the scripts, checks that the paper's numbers are obtained again, and uploads `results/` as an artifact. The long runs can be started by hand (`workflow_dispatch`, input `runs`).
 
@@ -172,7 +175,7 @@ All numbers below come from **one** distance matrix per run, computed by the ori
 - **Unpinned transitive dependencies.** `requirements.txt` pins only the direct dependencies. In 2026, pip resolved the others to 2024–2026 releases (`certifi 2026.11`, `pytz 2026.6`, `xxhash 3.6.1`…). `xxhash 3.6.1` has no Python 3.7 wheel anymore, so pip tried to compile it and the build failed. We pin all transitive dependencies to versions released by July 2023 in [constraints-2023.txt](constraints-2023.txt) and forbid source builds (`--only-binary=:all:`). The versions actually installed are in [results/env/pip-freeze.txt](results/env/pip-freeze.txt).
 - **Running the container as a non-root user** (so that results are not owned by root) makes git refuse to read the root-owned clone ("dubious ownership"). We record the commit at build time instead.
 - **Ties in distances change the results.** Duplicated texts produce exactly equal NCD values: on KirundiNews, the nearest training distance is shared by several training samples for 35% of the test samples. The original code orders neighbours with `np.argsort` (default quicksort, not stable), so which tied neighbour comes first is an implementation detail. With a stable sort on the same distances, the paper's metric goes from 0.906 to 0.927 and kNN k=1 from 0.858 to 0.892. This is not a random effect (numpy's sort is deterministic), but it depends on the sort algorithm and on the order of the training set (the effect is small on SwahiliNews, 0.850 to 0.851, and slightly negative on KinyarwandaNews, 0.835 to 0.832).
-- Two small gaps remain unexplained: KirundiNews (paper 0.905, ours and Schutte's 0.906) and DengueFilipino (paper 0.998, ours and Schutte's 1.000). Schutte (2023) observes the same two gaps and does not explain them either.
+- Two small gaps remain: KirundiNews (paper 0.905, ours and Schutte's 0.906) and DengueFilipino (paper 0.998, ours and Schutte's 1.000). Schutte (2023) lists the first as an open question and suggests that differences of this kind could come from the order of the data points, which affects ties in distance values. We did not test this for these two gaps, but our tie-order results show that the effect exists.
 
 ### Is the original study reproducible?
 
@@ -188,33 +191,77 @@ All numbers below come from **one** distance matrix per run, computed by the ori
 
 ## Replication protocol
 
-This year the replication is designed, not necessarily executed. Mainly reuse what you observed during the reproduction, but feel free to be "out of the box".
+The replication is designed; a small part of it (a bag-of-words baseline and a cleaned test set) was executed. Each factor comes from something we observed in the paper, in Schutte's analysis, or in our reproduction.
 
 ### Variability factors
 
 | Variability factor | Possible values | Why it is worth considering |
 |--------------------|-----------------|-----------------------------|
-| *...*              | *...*           | *...*                       |
+| Scoring rule | top-2 (paper), 1-NN, 3-NN | Appendix C reports the "maximum possible accuracy"; a real kNN lowers gzip by 5 to 8 points in our runs. |
+| Tie order | numpy default sort, stable sort, random tie-breaking | Duplicated texts give equal distances (35% of KirundiNews test samples); a stable sort moves KirundiNews 1-NN from 0.858 to 0.892. |
+| Test set | as released in 2023, real test set (DengueFilipino), test samples whose text is in train removed | DengueFilipino's test set was a copy of its training set; 86% of KirundiNews test samples have their text in train. |
+| Distance | NCD (gzip, bz2, lzma), TF-IDF cosine (bag of words) | Table 5 has no simple lexical kNN baseline; Schutte points to work comparing gzip with bag-of-words. |
+| Compressor | gzip, bz2, lzma | Section 6.1 compares compressors only in few-shot on AGNews, DBpedia and SogouNews, not on the low-resource datasets. The README of the released code lists only gzip, lzma and bz2 for --compressor, so zstd (tested in the paper) is left out. |
+| Training size | full training set, 5-shot | Table 5 reports 5-shot results (mean of five trials). Appendix C states that k = 2 and the "maximum possible accuracy" apply to all datasets. |
+| Subsample | full test set, 1,000 test samples | The paper uses 1,000 test samples in its compressor comparison (Section 6.1) because lzma is slow.|
+| Seeds | fixed seeds, unseeded | Random tie-breaking and few-shot sampling are unseeded in the code. |
+| Environment | Python 3.7 with 2023 libraries, recent versions | The original environment no longer builds without freezing apt and dependencies. |
 
-**Constraints across factors:** *TODO*
+**Constraints across factors:** 
+- Top-2 and random tie-breaking are incompatible (top-2 never picks one label).
+- Random tie-breaking and few-shot sampling require fixed seeds, otherwise results cannot be repeated.
+- lzma requires the 1,000-sample subsample (too slow on full data).
+- The bag-of-words distance is only evaluated with a real kNN prediction (not top-2).
+
 
 ### Feature model of the replication
 
-*TODO*
+UVL file: [replication.uvl](Replication.uvl). Diagram: ![feature model](replication-feature-model.svg). Number of valid configurations: **852**.
 
 ### Hypotheses and expected results
 
-| Variation | Hypothesis | Expected result | Deviation indicating fragility |
-|-----------|------------|-----------------|--------------------------------|
-| *...*     | *...*      | *...*           | *...*                          |
+| Variation | Hypothesis | Expected result | Deviation indicating fragility | Status |
+|---|---|---|---|---|
+| Scoring rule: top-2 to 1-NN | The gain over BERT comes from the metric | gzip loses 5 to 8 points and falls below or level with BERT on the four datasets | the sign of the gap to BERT changes on a dataset | observed during the reproduction: confirmed |
+| Tie order: default to stable sort | Results depend on sorting when duplicates are frequent | no change on SwahiliNews (2.5% ties), several points on KirundiNews | change over 1 point (random-tie std is 0.2 to 1 point) | observed during the reproduction: KirundiNews +3.4, SwahiliNews +0.1, but KinyarwandaNews -0.3 despite 52% of tied nearest neighbours, so the tie rate alone does not explain the effect |
+| Test set: real or cleaned | Test contamination inflates accuracy | DengueFilipino 1.000 to 0.864; lower accuracy on the clean part of KirundiNews and KinyarwandaNews | drop over 5 points | executed: confirmed on DengueFilipino (-13.6) and KinyarwandaNews (gzip -15.3, TF-IDF -14.5); inconclusive on KirundiNews (130 samples) |
+| Distance: TF-IDF kNN instead of NCD | gzip's accuracy is not specific to compression | TF-IDF 1-NN within 2 points of gzip 1-NN | TF-IDF beats gzip 1-NN by over 2 points on at least two datasets | executed on three datasets: mixed results, criterion not met |
+| Compressor: bz2, lzma | Same ordering as in Section 6.1 (few-shot) | lzma within 1 point of gzip, bz2 below | bz2 above gzip, or lzma over 1 point away | designed only |
+| Training size: 5-shot | The few-shot advantage over BERT partly comes from the top-2 rule | with 1-NN scoring, the 5-shot gap to BERT shrinks (Table 5: 0.541 vs 0.386 on KirundiNews) | gzip falls below BERT in 5-shot | designed only |
+| Environment: recent versions | Results are deterministic | identical, or within 0.001 | difference over 0.5 point | designed only |
+
 
 ### Replication executed (optional)
 
-*TODO*
+We ran the bag-of-words variation (scripts/replicate_bow.py: TF-IDF with cosine similarity, same training and test sets as the reproduction, default scikit-learn settings) on KinyarwandaNews, KirundiNews and SwahiliNews. Results are in results/replication/.
+
+| Dataset | gzip 1-NN | TF-IDF 1-NN | Difference | gzip 3-NN | TF-IDF 3-NN | gzip 5-NN | TF-IDF 5-NN |
+|---|---|---|---|---|---|---|---|
+| KinyarwandaNews | 0.835 | 0.837 | +0.2 | 0.843 | 0.835 | 0.837 | 0.836 |
+| KirundiNews | 0.858 | 0.905 | +4.7 | 0.794 | 0.821 | 0.807 | 0.828 |
+| SwahiliNews | 0.850 | 0.819 | -3.1 | 0.883 | 0.841 | 0.887 | 0.844 |
+
+The hypothesis (TF-IDF within 2 points of gzip 1-NN) holds on KinyarwandaNews only. TF-IDF is 4.7 points above gzip on KirundiNews, and 3.1 points below it on SwahiliNews. The fragility criterion (TF-IDF above gzip by more than 2 points on at least two datasets) is therefore not met, and the results are mixed. 
+
+Test set cleaning. We scored TF-IDF (scripts/replicate_bow.py) and gzip (scripts/replicate_dedup.py, from the saved distance matrices) on the test samples whose text does not appear in the training set.
+
+| Dataset | Clean test samples | TF-IDF 1-NN, all test | TF-IDF 1-NN, clean only | gzip 1-NN, all test | gzip 1-NN, clean only |
+|---|---|---|---|---|---|
+| KirundiNews | 130 / 923 | 0.905 | 0.892 | 0.858 | 0.800 |
+| KinyarwandaNews | 2,028 / 4,254 | 0.837 | 0.692 | 0.835 | 0.682 |
+| SwahiliNews | 7,304 / 7,338 | 0.819 | 0.818 | 0.850 | not run (99.5% of the test set is already clean) |
+
+On KinyarwandaNews (2,028 clean samples, about ±2 points of uncertainty), both methods lose about 15 points on the clean samples: gzip 1-NN falls from 0.835 to 0.682 (-15.3) and TF-IDF from 0.837 to 0.692 (-14.5), and the two methods stay within 1 point of each other. This confirms the hypothesis that test contamination inflates accuracy (a drop of more than 5 points) for both methods; it is consistent with overlap inflating the scores, although the clean samples are also a different, possibly harder, subset of the test set. We cannot say how BERT would score on these samples, because its code is not available and its 0.838 comes from the full test set. On SwahiliNews nothing changes. On KirundiNews, at k=1, gzip loses 5.8 points and TF-IDF 1.2 points, so the gap between them grows from 4.7 to 9.2 points: this does not support the idea that TF-IDF's advantage comes from the overlap. But with 130 clean samples (a 9-point gap is 12 samples, the uncertainty is about ±6 points, and gzip goes from 0.800 at k=1 to 0.908 at k=5), this result is only indicative.
 
 ## Conclusion
 
-*TODO*
+**Reproducibility.** The numbers of the paper are reproducible with the authors' code (within 0.002), but only after freezing the system packages and the transitive dependencies at their 2023 versions and rebuilding the 2023 state of DengueFilipino. The conclusion that gzip beats BERT is not supported by the numbers we checked: it rests on a top-2 accuracy and on test sets that overlap with the training sets. With a standard 1-NN prediction, gzip falls below or level with BERT on the four datasets.
+
+**Replication protocol.** We identified nine variability factors, modelled them in UVL (852 valid configurations), and formulated seven hypotheses. Three variations (scoring rule, tie order, real DengueFilipino test set) were observed during the reproduction. We executed two more. A TF-IDF baseline is level with gzip on KinyarwandaNews (+0.2 points), above it on KirundiNews (+4.7) and below it on SwahiliNews (-3.1). On the test samples whose text is not in the training set, gzip 1-NN loses 15.3 points on KinyarwandaNews (0.835 to 0.682), as much as TF-IDF, which supports the hypothesis that test contamination inflates the scores; the KirundiNews result (130 clean samples) is inconclusive.
+
+**Limitations.** The baselines (BERT, mBERT, LSTM) were not reproduced: their numbers come from the paper, were tuned on the test set, and for DengueFilipino may also come from a test set equal to the training set. We covered four datasets of Table 5, not Table 3 or the few-shot experiments. The bag-of-words baseline uses default settings, overlap is measured by exact text match, and the clean subsets are different, possibly harder, subsets of the test sets.
+
+**Next steps.** Compare bz2 and lzma with gzip on KirundiNews, run the few-shot setting with a real 1-NN prediction and fixed seeds, and retrain BERT with a validation set instead of the test set.
 
 ## AI usage statement
 

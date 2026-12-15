@@ -1,0 +1,23 @@
+	Command being timed: "python main_text.py --dataset kinnews --data_dir /work/data --all_test --all_train --compressor gzip --k 2 --output_dir /work/work/kinnews --record --para"
+	User time (seconds): 22611.85
+	System time (seconds): 98.81
+	Percent of CPU this job got: 209%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:00:45
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1068124
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 7142
+	Minor (reclaiming a frame) page faults: 24397112
+	Voluntary context switches: 731179
+	Involuntary context switches: 7639556
+	Swaps: 0
+	File system inputs: 585192
+	File system outputs: 1150184
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,12 @@
+{
+  "dataset": "swahili",
+  "n_train": 22207,
+  "n_test": 7338,
+  "n_clean_test": 7304,
+  "tfidf_knn1": 0.819024257290815,
+  "tfidf_knn1_clean_only": 0.8181818181818182,
+  "tfidf_knn3": 0.8406922867266285,
+  "tfidf_knn3_clean_only": 0.8402245345016429,
+  "tfidf_knn5": 0.8442354865085855,
+  "tfidf_knn5_clean_only": 0.843921139101862
+}

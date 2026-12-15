@@ -1,0 +1,46 @@
+features
+    Replication
+        mandatory
+            Distance
+                alternative
+                    Ncd
+                        mandatory
+                            Compressor
+                                alternative
+                                    Gzip
+                                    Bz2
+                                    Lzma
+                    BagOfWords
+            Scoring
+                alternative
+                    Top2
+                    OneNN
+                    ThreeNN
+            TieOrder
+                alternative
+                    DefaultSort
+                    StableSort
+                    RandomTie
+            TestSet
+                alternative
+                    Released2023
+                    Real2024
+                    Deduplicated
+            TrainSize
+                alternative
+                    Full
+                    FiveShot
+            Environment
+                alternative
+                    Frozen2023
+                    Recent
+        optional
+            Subsample
+            Seeded
+
+constraints
+    Top2 => !RandomTie
+    RandomTie => Seeded
+    FiveShot => Seeded
+    Lzma => Subsample
+    BagOfWords => !Top2

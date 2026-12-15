@@ -1,0 +1,11 @@
+{
+  "dataset": "kinnews",
+  "n_test": 4254,
+  "n_clean_test": 2028,
+  "knn1_all_test": 0.8354489891866479,
+  "knn1_clean_test_only": 0.6824457593688363,
+  "knn3_all_test": 0.8427362482369535,
+  "knn3_clean_test_only": 0.7090729783037475,
+  "knn5_all_test": 0.8370944992947814,
+  "knn5_clean_test_only": 0.7056213017751479
+}
