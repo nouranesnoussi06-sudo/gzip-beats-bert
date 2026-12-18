@@ -19,7 +19,22 @@ RES=$(pwd)/results/$NAME         # logs and scores (versioned)
 mkdir -p "$OUT" "$RES"
 DIST_DIR=$OUT/distance/$DATASET/gzip
 
-cd "$NPC_CODE"
+CODE=$NPC_CODE
+if [ "$DATASET" = "20News" ]; then
+  # Memory fix, 20News only: main_text.py builds np.array(test_data) (fixed-width
+  # unicode: n_test x longest text x 4 bytes) at every chunk. For 20News this is
+  # 7532 x 160616 x 4 B = 4.8 GB, and the process is killed on a 7 GB machine.
+  # Slicing the Python list instead gives the same strings, so the same bytes are
+  # compressed. Applied on a copy; the other datasets run the untouched code.
+  CODE=$OUT/patched_code
+  rm -rf "$CODE" && cp -r "$NPC_CODE" "$CODE"
+  sed -i 's/np\.array(test_data)\[i : i + 100\]/test_data[i : i + 100]/' "$CODE/main_text.py"
+  grep -q "^ *test_data\[i : i + 100\],$" "$CODE/main_text.py" \
+    || { echo "memory patch not applied" >&2; exit 1; }
+  diff "$NPC_CODE/main_text.py" "$CODE/main_text.py" > "$RES/memory_patch.diff" || true
+fi
+
+cd "$CODE"
 COMMON=(--dataset "$DATASET" --data_dir "$DATA_DIR" --all_test --all_train
         --compressor gzip --k 2 --output_dir "$OUT")
 

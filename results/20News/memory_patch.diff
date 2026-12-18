@@ -1,0 +1,4 @@
+260c260
+<                     np.array(test_data)[i : i + 100],
+---
+>                     test_data[i : i + 100],

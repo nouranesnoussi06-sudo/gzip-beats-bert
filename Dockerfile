@@ -33,6 +33,7 @@ RUN pip install --no-cache-dir --only-binary=:all: \
 
 ENV PYTHONHASHSEED=0 \
     HF_HOME=/work/cache/huggingface \
+    SCIKIT_LEARN_DATA=/work/cache/scikit_learn_data \
     NPC_CODE=/opt/npc_gzip/original_codebase \
     HOME=/tmp
 

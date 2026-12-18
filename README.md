@@ -95,7 +95,7 @@ We reproduce the gzip results of Table 5 (full data) on KinyarwandaNews, Kirundi
 | KirundiNews, DengueFilipino | 3–13 M | 3 min | done |
 | KinyarwandaNews | 72 M | 1 h | done |
 | SwahiliNews | 163 M | 2.5 h | done |
-| 20News (Table 3) | 85 M | 1–3 h (long texts) | possible, not done |
+| 20News (Table 3) | 85 M | 1 h 23 (long texts) | done (needed a memory fix, see *Deviations*) |
 | R8, R52, Ohsumed (Table 3) | 7–17 M | minutes | data not shipped by the code ([issue #17](https://github.com/bazingagin/npc_gzip/issues/17)) |
 | AG News (Table 3) | 912 M | ~13 h | possible overnight, not done |
 | SogouNews, DBpedia, YahooAnswers | 27–84 G | 2 to 7 weeks | out of reach |
@@ -124,13 +124,13 @@ We did not reproduce the baselines (BERT, mBERT, LSTM...) because the repository
      bash scripts/run_all.sh kirnews                                              # one run
    ```
    For each run, [scripts/run_dataset.sh](scripts/run_dataset.sh):
-   1. computes the gzip distance matrix with the **unmodified** original code (`main_text.py --record --para --all_train --all_test`), saved in `work/<run>/`;
+   1. computes the gzip distance matrix with the **unmodified** original code (`main_text.py --record --para --all_train --all_test`), saved in `work/<run>/`. Only exception: for 20News we apply a one-line memory fix to a copy of the code (see *Deviations*);
    2. scores it with the **original** accuracy code (`--record --score`, k=2): `results/<run>/original_score.log`;
    3. re-scores the **same** distances with [scripts/score.py](scripts/score.py): the original rule (sanity check), kNN with random tie-breaking (10 seeds) and with tie-breaking by decrementing k, for k ∈ {1, 2, 3, 5}, plus statistics on duplicates and train/test overlap: `results/<run>/scores.json`.
 
    [scripts/make_table.py](scripts/make_table.py) then writes [results/summary.md](results/summary.md). Running times are in `results/<run>/record.time.log`.
 
-   Expected running time on 8 cores (the original code uses 6 processes): KirundiNews 3 min, DengueFilipino 2.5 min (`filipino_2023`) and 20 s (`filipino_2024`), KinyarwandaNews 57 min, SwahiliNews 2 h 30 (peak memory 1.1 GB). The distance matrices take 1.9 GB in `work/`.
+   Expected running time on 8 cores (the original code uses 6 processes): KirundiNews 3 min, DengueFilipino 2.5 min (`filipino_2023`) and 20 s (`filipino_2024`), KinyarwandaNews 57 min, SwahiliNews 2 h 30 (peak memory 1.1 GB), 20News 1 h 23. The distance matrices take 1.9 GB in `work/`.
 
    Independent re-run. We re-ran KirundiNews and KinyarwandaNews ourselves with the Docker setup on another computer and obtained exactly the numbers of results/kirnews/scores.json and results/kinnews/scores.json (KirundiNews: paper metric 0.9057, 1-NN 0.858, 1-NN with stable tie order 0.892; KinyarwandaNews: paper metric 0.891, 1-NN 0.835, 1-NN with stable tie order 0.832). KirundiNews took 3 min 14 s (about 3.5 cores used on average, peak memory 0.39 GB); KinyarwandaNews shows 3 h 01 min of wall-clock time because our computer was switched off for part of the run; its CPU time (18,458 s at 540% CPU) corresponds to about 57 min of computation, as on the first machine (peak memory 1.07 GB). Our timing logs are in results/replication/. SwahiliNews and DengueFilipino were not re-run by us.
 
@@ -149,15 +149,17 @@ All the numbers below come from the same distance matrix for each dataset, compu
 | Table 5, DengueFilipino, gzip, Full (test = train, as in 2023) | 0.998 | 1.000 | Schutte also gets 1.000. |
 | Table 5, DengueFilipino, gzip, Full (real test set) | 0.998 | 0.945 | Same code, with the real test set available today. |
 | Table 5, SwahiliNews, gzip, Full | 0.927 | 0.927 | Same as the paper and Schutte. |
+| Table 3, 20News, gzip | 0.685 | 0.685 | Same as the paper and Schutte. |
 
 We then computed the accuracy with a normal kNN (one label per test sample), on the same distances:
 
-| Dataset | BERT (Table 5) | gzip, paper metric (top-2) | gzip k=1 | gzip k=2, random tie | gzip k=3 | gzip k=5 | Best gzip > BERT? |
+| Dataset | BERT (Table 5, Table 3 for 20News) | gzip, paper metric (top-2) | gzip k=1 | gzip k=2, random tie | gzip k=3 | gzip k=5 | Best gzip > BERT? |
 |---|---|---|---|---|---|---|---|
 | KinyarwandaNews | 0.838 | 0.891 | 0.835 | 0.820 | 0.843 | 0.837 | barely (k=3: +0.005) |
 | KirundiNews | 0.879 | 0.906 | 0.858 | 0.810 | 0.794 | 0.807 | no |
 | DengueFilipino (real test) | 0.979 | 0.945 | 0.864 | 0.846 | 0.884 | 0.893 | no |
 | SwahiliNews | 0.897 | 0.927 | 0.850 | 0.843 | 0.883 | 0.887 | no |
+| 20News (Table 3) | 0.868 | 0.685 | 0.607 | 0.562 | 0.607 | 0.604 | no |
 
 So we get the paper's numbers, but the claim that gzip beats BERT does not hold:
 
@@ -172,6 +174,7 @@ So we get the paper's numbers, but the claim that gzip beats BERT does not hold:
 - Environment: the Python 3.7 Docker image is based on Debian 11, which is end-of-life, and apt-get failed. We used snapshot.debian.org frozen at 2023-09-19.
 - Dependencies: requirements.txt only pins the direct dependencies. pip installed 2026 versions of the others, and some (e.g. xxhash 3.6.1) do not work with Python 3.7 anymore. We pinned them to 2023 versions in [constraints-2023.txt](constraints-2023.txt).
 - Running the container as a normal user makes git refuse to read the repository, so we save the commit at build time.
+- 20News does not run on our machine with the original code: the process was killed by the system (out of memory) after 19 seconds, before computing any distance. In `main_text.py` (line 260), `np.array(test_data)[i : i + 100]` turns all the test texts into a numpy array where every row has the size of the longest text. For 20News this is 7,532 texts × 160,616 characters × 4 bytes = 4.8 GB, and it is rebuilt for every block of 100 texts. The other datasets have short texts, so they are not affected. We replaced it with `test_data[i : i + 100]` (same strings, so the same bytes are compressed), only for 20News and on a copy of the code ([results/20News/memory_patch.diff](results/20News/memory_patch.diff)). With this change the run uses about 0.7 GB.
 - Ties: the code sorts neighbours with np.argsort, which is not stable, so the order of tied neighbours depends on the implementation. It is deterministic, but it changes the results (KirundiNews: 0.906 to 0.927 with the paper's metric).
 - Two small gaps remain (KirundiNews 0.905 vs 0.906, DengueFilipino 0.998 vs 1.000). Schutte has the same ones. They may come from the order of the data, but we did not test it.
 
@@ -179,10 +182,10 @@ So we get the paper's numbers, but the claim that gzip beats BERT does not hold:
 
 The numbers are reproducible, but the conclusion is not supported.
 
-- With the authors' code we get the four gzip results of Table 5 within 0.002. It was not easy: we had to freeze apt, pin about 35 dependencies and rebuild the 2023 version of DengueFilipino. Without that, the environment does not build and the Filipino result drops to 0.945.
+- With the authors' code we get the four gzip results of Table 5 within 0.002, and the 20News result of Table 3 (0.685) exactly. It was not easy: we had to freeze apt, pin about 35 dependencies and rebuild the 2023 version of DengueFilipino. Without that, the environment does not build and the Filipino result drops to 0.945. 20News also needed a one-line memory fix to run on a 7 GB machine.
 - The claim "gzip beats BERT on low-resource languages" relies on a top-2 accuracy and on test sets that overlap with the training sets. With a normal kNN, gzip is below or equal to BERT on the four datasets.
 - The differences come from the accuracy rule, the dataset version, the data loader and the order of tied neighbours. None of them is random, but the paper does not document them.
-- We did not reproduce the baselines (no code, and they were tuned on the test set), Table 3 and SogouNews (too long), or the few-shot experiments.
+- We did not reproduce the baselines (no code, and they were tuned on the test set), the rest of Table 3 and SogouNews (too long, or data not provided), or the few-shot experiments.
 
 ## Replication protocol
 
