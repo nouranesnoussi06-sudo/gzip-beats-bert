@@ -88,20 +88,19 @@ No GPU is needed for gzip+kNN, only CPUs. The authors report using 8 cores and a
 
 ### Scope
 
-We reproduce the gzip results of **Table 5 (low-resource datasets, full data)**:
-KinyarwandaNews, KirundiNews, DengueFilipino and SwahiliNews, with the full training and test sets. This is the table behind the claim that gzip beats BERT. The method compares every test text with every training text, so its cost is n_test × n_train NCD computations. We measured about 19 000 per second on our machine (8 CPU cores, 7 GB RAM, no GPU):
+We reproduce the gzip results of Table 5 (full data) on KinyarwandaNews, KirundiNews, DengueFilipino and SwahiliNews. This is the table used for the "gzip beats BERT" claim. The method compares every test text with every training text, so the big datasets take too long on our machine (8 CPU cores, 7 GB RAM, no GPU, about 19,000 distance computations per second).
 
 | Dataset | NCD computations | Estimated time | Status |
 |---|---|---|---|
 | KirundiNews, DengueFilipino | 3–13 M | 3 min | done |
 | KinyarwandaNews | 72 M | 1 h | done |
 | SwahiliNews | 163 M | 2.5 h | done |
-| 20News (Table 3) | 85 M | 1–3 h (long texts) | feasible, not done |
+| 20News (Table 3) | 85 M | 1–3 h (long texts) | possible, not done |
 | R8, R52, Ohsumed (Table 3) | 7–17 M | minutes | data not shipped by the code ([issue #17](https://github.com/bazingagin/npc_gzip/issues/17)) |
-| AG News (Table 3) | 912 M | ~13 h | feasible overnight, not done |
+| AG News (Table 3) | 912 M | ~13 h | possible overnight, not done |
 | SogouNews, DBpedia, YahooAnswers | 27–84 G | 2 to 7 weeks | out of reach |
 
-The baselines (BERT, mBERT, LSTM…) are not reproduced: the repository contains no code for them, and BERT would need a GPU. We compare with the values printed in the paper.
+We did not reproduce the baselines (BERT, mBERT, LSTM...) because the repository has no code for them. We use the numbers given in the paper.
 
 ### How to reproduce the results
 
@@ -141,17 +140,17 @@ The baselines (BERT, mBERT, LSTM…) are not reproduced: the repository contains
 
 ### Reproduced results
 
-All numbers below come from **one** distance matrix per run, computed by the original code. Only the way neighbours are turned into a prediction changes. The full tables are in [results/summary.md](results/summary.md).
+All the numbers below come from the same distance matrix for each dataset, computed with the original code. Only the way we get a prediction from the neighbours changes. Full tables: [results/summary.md](results/summary.md).
 
 | Result (table/figure of the paper) | Original | Reproduced | Comment |
 |------------------------------------|----------|------------|---------|
-| Table 5, KinyarwandaNews, gzip, Full | 0.891 | 0.891 | Reproduced exactly (Schutte: 0.891). Real kNN: k=1 0.835 (Schutte: 0.835), below BERT (0.838); k=3 0.843, slightly above BERT. |
-| Table 5, KirundiNews, gzip, Full | 0.905 | 0.906 | Reproduced (Schutte also gets 0.906). |
-| Table 5, DengueFilipino, gzip, Full (test = train, as in 2023) | 0.998 | 1.000 | Reproduced (Schutte: 1.000). The 0.002 gap is not explained. |
-| Table 5, DengueFilipino, gzip, Full (real test set) | 0.998 | 0.945 | Same code on the real test set served today (500 rows, 346 after the loader drops unlabelled tweets). |
-| Table 5, SwahiliNews, gzip, Full | 0.927 | 0.927 | Reproduced exactly (Schutte: 0.927). Real kNN: k=1 0.850 (Schutte: 0.850), well below BERT (0.897). |
+| Table 5, KinyarwandaNews, gzip, Full | 0.891 | 0.891 | Same as the paper and Schutte. |
+| Table 5, KirundiNews, gzip, Full | 0.905 | 0.906 | Schutte also gets 0.906. |
+| Table 5, DengueFilipino, gzip, Full (test = train, as in 2023) | 0.998 | 1.000 | Schutte also gets 1.000. |
+| Table 5, DengueFilipino, gzip, Full (real test set) | 0.998 | 0.945 | Same code, with the real test set available today. |
+| Table 5, SwahiliNews, gzip, Full | 0.927 | 0.927 | Same as the paper and Schutte. |
 
-**Does gzip beat BERT once accuracy is computed properly?** Same distances, real kNN prediction (one label per test sample, numpy's default tie order as in the original code):
+We then computed the accuracy with a normal kNN (one label per test sample), on the same distances:
 
 | Dataset | BERT (Table 5) | gzip, paper metric (top-2) | gzip k=1 | gzip k=2, random tie | gzip k=3 | gzip k=5 | Best gzip > BERT? |
 |---|---|---|---|---|---|---|---|
@@ -160,34 +159,30 @@ All numbers below come from **one** distance matrix per run, computed by the ori
 | DengueFilipino (real test) | 0.979 | 0.945 | 0.864 | 0.846 | 0.884 | 0.893 | no |
 | SwahiliNews | 0.897 | 0.927 | 0.850 | 0.843 | 0.883 | 0.887 | no |
 
-**Comment.** The numbers of the paper are reproduced to within 0.002 with the original code. This only shows that the code computes what the authors say it computes. The claim that gzip beats BERT on low-resource languages does not hold up:
+So we get the paper's numbers, but the claim that gzip beats BERT does not hold:
 
-- **Accuracy metric.** With k=2, a test sample counts as correct when *either* of its two neighbours has the right label (Appendix C: "we report the maximum possible accuracy"). That is a top-2 score, which a real classifier cannot reach, because it must output one label. With a real kNN prediction on the same distances, accuracy drops by 5 to 8 points (KinyarwandaNews 0.891 → 0.835, KirundiNews 0.906 → 0.858, SwahiliNews 0.927 → 0.850), and gzip falls **below BERT on every dataset with k=1** (for DengueFilipino, on the real test set; KinyarwandaNews: 0.835 vs 0.838, essentially on par). Even choosing the best k afterwards (which is itself optimistic, since k is chosen on the test set), gzip only passes BERT on KinyarwandaNews, by 0.005. Schutte's numbers are obtained again exactly (k=1: 0.835, 0.858, 0.850).
-- **Data.** In 2023, DengueFilipino's test set was a copy of its training set, so a 1-NN finds each test tweet itself. On the real test set, gzip k=1 gets **0.864**, against 0.979 for BERT. KirundiNews has the same problem to a lesser degree: 85.9% of its test samples (duplicates included) have their text in the training set.
-- **Tie order.** Many training texts are duplicates, so many distances are exactly equal (35% of KirundiNews test samples have a tied nearest neighbour). Changing only the sorting algorithm (stable sort instead of numpy's default) moves KirundiNews k=1 from 0.858 to 0.892, and the paper's metric from 0.906 to 0.927.
+- With k=2, the code counts a sample as correct if one of the two neighbours has the right label. This is a top-2 accuracy. With a normal kNN, gzip loses 5 to 8 points and is below (or equal to) BERT with k=1 on all four datasets. We get the same k=1 numbers as Schutte.
+- In 2023 the DengueFilipino test set was a copy of the training set. With the real test set, gzip k=1 gets 0.864 against 0.979 for BERT. KirundiNews has a similar problem: 86% of its test samples are also in the training set.
+- Many texts are duplicated, so many distances are equal. Just changing the sorting algorithm (stable sort) moves KirundiNews k=1 from 0.858 to 0.892.
 
 ### Deviations and challenges
 
-- **DengueFilipino changed after the paper.** Until early 2024 the Hugging Face loader of `dengue_filipino` read `train.csv` for the test split too (fixed by commit `59af6924a4`, "Fix the file pointer in Dataset Loading for Test Split"). The paper (2023) was therefore evaluated on a test set equal to its training set (4015 = 4015), which explains its ~100% accuracy. We run both: `filipino_2023` (test := train, the setting of the paper) and `filipino_2024` (the real 500-row test set served today).
-- **The paper contradicts itself on DengueFilipino.** Table 1 says 4K training and **500 test** samples, but the 0.998 of Table 5 can only be obtained with test = train: on the real test set (500 rows, 346 after the loader drops unlabelled tweets), the original code gives 0.945 (`filipino_2024`).
-- The raw Filipino data is **multi-label** (1 039 of the 4 015 training tweets have several labels, 834 have none). The original loader (`load_filipino`) keeps the first label and drops the unlabelled tweets, so we get 3 181 training and 346 test samples instead of the 4K and 500 of Table 1. The paper does not say so. This probably explains why our k=2 random-tie score on `filipino_2023` (0.925) differs from Schutte's (0.851): he loaded the Hugging Face version (4 015 rows), where the label of each tweet is derived differently, and he notes texts that appear with conflicting labels. We have none, because the original loader assigns labels deterministically.
-- **Environment rot.** The README of the original code asks for Python 3.7, so we use the official `python:3.7.17-slim-bullseye` image. Its Debian 11 base is end-of-life and `apt-get install` failed with 404 errors on `deb.debian.org`. We switched apt to `snapshot.debian.org` frozen at 2023-09-19 (the lines are already in the image, commented out), and pinned the image by digest.
-- **Unpinned transitive dependencies.** `requirements.txt` pins only the direct dependencies. In 2026, pip resolved the others to 2024–2026 releases (`certifi 2026.11`, `pytz 2026.6`, `xxhash 3.6.1`…). `xxhash 3.6.1` has no Python 3.7 wheel anymore, so pip tried to compile it and the build failed. We pin all transitive dependencies to versions released by July 2023 in [constraints-2023.txt](constraints-2023.txt) and forbid source builds (`--only-binary=:all:`). The versions actually installed are in [results/env/pip-freeze.txt](results/env/pip-freeze.txt).
-- **Running the container as a non-root user** (so that results are not owned by root) makes git refuse to read the root-owned clone ("dubious ownership"). We record the commit at build time instead.
-- **Ties in distances change the results.** Duplicated texts produce exactly equal NCD values: on KirundiNews, the nearest training distance is shared by several training samples for 35% of the test samples. The original code orders neighbours with `np.argsort` (default quicksort, not stable), so which tied neighbour comes first is an implementation detail. With a stable sort on the same distances, the paper's metric goes from 0.906 to 0.927 and kNN k=1 from 0.858 to 0.892. This is not a random effect (numpy's sort is deterministic), but it depends on the sort algorithm and on the order of the training set (the effect is small on SwahiliNews, 0.850 to 0.851, and slightly negative on KinyarwandaNews, 0.835 to 0.832).
-- Two small gaps remain: KirundiNews (paper 0.905, ours and Schutte's 0.906) and DengueFilipino (paper 0.998, ours and Schutte's 1.000). Schutte (2023) lists the first as an open question and suggests that differences of this kind could come from the order of the data points, which affects ties in distance values. We did not test this for these two gaps, but our tie-order results show that the effect exists.
+- **DengueFilipino:** until 2024 the Hugging Face loader used `train.csv` for the test split too (fixed in commit `59af6924a4`). This is why the paper gets ~100%, even though Table 1 says there are 500 test samples. We run both versions: `filipino_2023` (test = train) and `filipino_2024` (real test set).
+- The Filipino data is multi-label. The original loader keeps the first label and drops tweets with no label, so we have 3,181 training and 346 test samples instead of 4K and 500. The paper does not mention it, and it may explain why our k=2 random-tie score (0.925) is different from Schutte's (0.851).
+- **Environment:** the Python 3.7 Docker image is based on Debian 11, which is end-of-life, and `apt-get` failed. We used `snapshot.debian.org` frozen at 2023-09-19.
+- **Dependencies:** `requirements.txt` only pins the direct dependencies. pip installed 2026 versions of the others, and some (e.g. `xxhash 3.6.1`) do not work with Python 3.7 anymore. We pinned them to 2023 versions in [constraints-2023.txt](constraints-2023.txt).
+- Running the container as a normal user makes git refuse to read the repository, so we save the commit at build time.
+- **Ties:** the code sorts neighbours with `np.argsort`, which is not stable, so the order of tied neighbours depends on the implementation. It is deterministic, but it changes the results (KirundiNews: 0.906 to 0.927 with the paper's metric).
+- Two small gaps remain (KirundiNews 0.905 vs 0.906, DengueFilipino 0.998 vs 1.000). Schutte has the same ones. They may come from the order of the data, but we did not test it.
 
 ### Is the original study reproducible?
 
-**The numbers: yes. The conclusion: no.**
+The numbers are reproducible, but the conclusion is not supported.
 
-- **The numbers are reproducible**, with effort. With the authors' code and data, we get the four gzip results of Table 5 (full data) again to within 0.002: 0.891, 0.906, 1.000 (paper: 0.998) and 0.927. Getting there was not frictionless. We needed to freeze apt at a 2023 snapshot, pin about 35 transitive dependencies that `requirements.txt` leaves open, and rebuild the 2023 state of DengueFilipino by hand, because the Hugging Face loader was fixed after the paper. Without those steps, the environment does not build anymore and the Filipino result changes from ~1.0 to 0.945.
-- **The main conclusion, "gzip beats BERT on low-resource languages", is not supported.** It rests on two problems that our runs confirm:
-  1. a top-2 accuracy presented as an accuracy: with a real kNN, gzip is below BERT on all four datasets (k=1; for DengueFilipino, on the real test set; KinyarwandaNews: 0.835 vs 0.838, essentially on par), and above it only once, by 0.005, with the best k chosen afterwards;
-  2. contaminated test sets: DengueFilipino's test set was its training set, and 86% of the KirundiNews test samples and 52% of the KinyarwandaNews test samples have their text in the training set.
-- **Factors that explain the differences:** the accuracy rule (top-2 vs. one prediction), the version of the data (Filipino 2023 vs. 2024), the data loader (multi-label tweets reduced to one label, unlabelled ones dropped), and the order of tied neighbours (up to 3.4 points on KirundiNews from the sorting algorithm alone). None of them is random: each one is deterministic, but the paper does not document it.
-- **What we did not reproduce:** the baselines (BERT, mBERT, LSTM…), because the repository has no code for them, so we compare with the values printed in Table 5. We also did not reproduce the large datasets of Table 3 and SogouNews (days to weeks of CPU time with the original code), or the few-shot experiments.
-- The BERT and other baseline numbers are copied from the paper, not reproduced, and Appendix C states that their hyper-parameters were tuned on the test set, which can only overestimate them. Our comparison therefore holds for the values as printed in the paper.
+- With the authors' code we get the four gzip results of Table 5 within 0.002. It was not easy: we had to freeze apt, pin about 35 dependencies and rebuild the 2023 version of DengueFilipino. Without that, the environment does not build and the Filipino result drops to 0.945.
+- The claim "gzip beats BERT on low-resource languages" relies on a top-2 accuracy and on test sets that overlap with the training sets. With a normal kNN, gzip is below or equal to BERT on the four datasets.
+- The differences come from the accuracy rule, the dataset version, the data loader and the order of tied neighbours. None of them is random, but the paper does not document them.
+- We did not reproduce the baselines (no code, and they were tuned on the test set), Table 3 and SogouNews (too long), or the few-shot experiments.
 
 ## Replication protocol
 
