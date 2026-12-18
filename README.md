@@ -260,9 +260,6 @@ On KinyarwandaNews (2,028 clean samples, about ±2 points of uncertainty), both 
 
 ## AI usage statement
 
-*TODO: *
-
-| Tool and model | Used for | What you checked |
-|----------------|----------|------------------|
-| | | |
-| | | |
+| Tool and model | Used for | What we checked |
+|----------------|----------|-----------------|
+| Claude Code (Claude Opus 5.5) | Docker environment, data download, reproduction scripts and GitHub Action | The image builds and gives the same results on a second computer; the original scoring rule gives the paper's numbers; our k=1 results match Schutte's |
