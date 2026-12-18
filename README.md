@@ -167,12 +167,12 @@ So we get the paper's numbers, but the claim that gzip beats BERT does not hold:
 
 ### Deviations and challenges
 
-- **DengueFilipino:** until 2024 the Hugging Face loader used `train.csv` for the test split too (fixed in commit `59af6924a4`). This is why the paper gets ~100%, even though Table 1 says there are 500 test samples. We run both versions: `filipino_2023` (test = train) and `filipino_2024` (real test set).
+- DengueFilipino: until 2024 the Hugging Face loader used train.csv for the test split too (fixed in commit 59af6924a4). This is why the paper gets ~100%, even though Table 1 says there are 500 test samples. We run both versions: filipino_2023 (test = train) and filipino_2024 (real test set).
 - The Filipino data is multi-label. The original loader keeps the first label and drops tweets with no label, so we have 3,181 training and 346 test samples instead of 4K and 500. The paper does not mention it, and it may explain why our k=2 random-tie score (0.925) is different from Schutte's (0.851).
-- **Environment:** the Python 3.7 Docker image is based on Debian 11, which is end-of-life, and `apt-get` failed. We used `snapshot.debian.org` frozen at 2023-09-19.
-- **Dependencies:** `requirements.txt` only pins the direct dependencies. pip installed 2026 versions of the others, and some (e.g. `xxhash 3.6.1`) do not work with Python 3.7 anymore. We pinned them to 2023 versions in [constraints-2023.txt](constraints-2023.txt).
+- Environment: the Python 3.7 Docker image is based on Debian 11, which is end-of-life, and apt-get failed. We used snapshot.debian.org frozen at 2023-09-19.
+- Dependencies: requirements.txt only pins the direct dependencies. pip installed 2026 versions of the others, and some (e.g. xxhash 3.6.1) do not work with Python 3.7 anymore. We pinned them to 2023 versions in [constraints-2023.txt](constraints-2023.txt).
 - Running the container as a normal user makes git refuse to read the repository, so we save the commit at build time.
-- **Ties:** the code sorts neighbours with `np.argsort`, which is not stable, so the order of tied neighbours depends on the implementation. It is deterministic, but it changes the results (KirundiNews: 0.906 to 0.927 with the paper's metric).
+- Ties: the code sorts neighbours with np.argsort, which is not stable, so the order of tied neighbours depends on the implementation. It is deterministic, but it changes the results (KirundiNews: 0.906 to 0.927 with the paper's metric).
 - Two small gaps remain (KirundiNews 0.905 vs 0.906, DengueFilipino 0.998 vs 1.000). Schutte has the same ones. They may come from the order of the data, but we did not test it.
 
 ### Is the original study reproducible?
