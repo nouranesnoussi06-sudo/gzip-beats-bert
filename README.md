@@ -265,4 +265,4 @@ On KinyarwandaNews (2,028 clean samples, about ±2 points of uncertainty), both 
 
 | Tool and model | Used for | What we checked |
 |----------------|----------|-----------------|
-| Claude Code (Claude Opus 5.5) | Docker environment, data download, reproduction scripts and GitHub Action | The image builds and gives the same results on a second computer; the original scoring rule gives the paper's numbers; our k=1 results match Schutte's |
+| Claude Code (Claude Opus 5.5) | Assistance with the reproduction and replication scripts, to save time on the technical part | We ran the scripts ourselves and checked that the reproduced results match the paper's numbers |
